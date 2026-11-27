@@ -27,5 +27,6 @@ jobs:
       - name: Chạy lệnh
         env:
           PYTHONPATH: .
+          EXPLORER_API_KEY: ${{ secrets.EXPLORER_API_KEY }}
           INPUT_COMMAND: ${{ github.event.inputs.command }}
         run: python scripts/run_command.py "$INPUT_COMMAND"
