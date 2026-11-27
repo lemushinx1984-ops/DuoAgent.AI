@@ -1,0 +1,37 @@
+name: Check NFT (chạy tay)
+
+on:
+  workflow_dispatch:
+    inputs:
+      contract:
+        description: "Địa chỉ hợp đồng NFT (bắt đầu bằng 0x)"
+        required: true
+      owner:
+        description: "Địa chỉ ví cần xem số NFT đang giữ (có thể để trống)"
+        required: false
+        default: ""
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cài thư viện
+        run: pip install -r requirements.txt
+
+      - name: Đọc thông tin NFT
+        env:
+          PYTHONPATH: .
+          INPUT_CONTRACT: ${{ github.event.inputs.contract }}
+          INPUT_OWNER: ${{ github.event.inputs.owner }}
+        run: |
+          if [ -n "$INPUT_OWNER" ]; then
+            python scripts/check_nft.py "$INPUT_CONTRACT" "$INPUT_OWNER"
+          else
+            python scripts/check_nft.py "$INPUT_CONTRACT"
+          fi
