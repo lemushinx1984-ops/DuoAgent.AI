@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 
 from web3 import Web3
@@ -32,6 +33,23 @@ class TxSimulator:
     def _signature(fn: dict) -> str:
         types = ",".join(i.get("type", "?") for i in fn.get("inputs", []))
         return f"{fn.get('name', '?')}({types})"
+
+    @staticmethod
+    def _explain(raw: str) -> str:
+        lowered = raw.lower()
+        match = re.search(r"have (\d+) want (\d+)", raw)
+        if "insufficient funds" in lowered and match:
+            have = Web3.from_wei(int(match.group(1)), "ether")
+            want = Web3.from_wei(int(match.group(2)), "ether")
+            return (
+                f"Thiếu BNB: ví có {have:f}, cần ít nhất {want:f} "
+                "(gồm giá trị gửi kèm và phí gas)."
+            )
+        if "insufficient funds" in lowered:
+            return "Thiếu BNB để trả giá trị gửi kèm và phí gas."
+        if "execution reverted" in lowered:
+            return "Hợp đồng từ chối giao dịch (điều kiện chưa thỏa)."
+        return "Mô phỏng thất bại, xem chi tiết ở mục ly_do."
 
     def _pick_function(self, abi: list, function: str, arg_count: int) -> dict:
         matches = [
@@ -87,11 +105,12 @@ class TxSimulator:
             fn.call(tx)
             gas = fn.estimate_gas(tx)
         except Exception as exc:
-            reason = str(exc).strip().replace("\n", " ")[:300]
+            raw = str(exc).strip().replace("\n", " ")
             result.update(
                 {
                     "ok": False,
-                    "ly_do": f"{type(exc).__name__}: {reason}",
+                    "giai_thich": self._explain(raw),
+                    "ly_do": f"{type(exc).__name__}: {raw[:300]}",
                 }
             )
             return result
