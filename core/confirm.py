@@ -50,4 +50,32 @@ class ConfirmationGate:
 
         value = plan["gia_tri_wei"]
         if not isinstance(value, int) or value < 0:
-            raise Va
+            raise ValueError("gia_tri_wei phải là số nguyên không âm.")
+
+        self._purge()
+        code = secrets.token_hex(3).upper()
+        while code in self._pending:
+            code = secrets.token_hex(3).upper()
+
+        self._pending[code] = {
+            "contract": checksum,
+            "plan": dict(plan),
+            "expires": self._clock() + self._ttl,
+        }
+
+        return {
+            "ma_xac_nhan": code,
+            "het_han_sau_giay": self._ttl,
+            "tom_tat": self.summarize(checksum, plan),
+        }
+
+    def confirm(self, code) -> dict:
+        self._purge()
+        if not isinstance(code, str):
+            raise ValueError("Mã xác nhận sai hoặc đã hết hạn.")
+
+        entry = self._pending.pop(code.strip().upper(), None)
+        if entry is None:
+            raise ValueError("Mã xác nhận sai hoặc đã hết hạn.")
+
+        return {"contract": entry["contract"], "plan": entry["plan"]}
