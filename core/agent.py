@@ -7,6 +7,7 @@ from core.logger import get_logger
 from core.nft import NftReader
 from core.permissions import Permissions
 from core.security import AgentSecurity
+from core.simulator import TxSimulator
 from core.storage import MemoryStorage
 from core.tools import ToolRegistry
 
@@ -21,12 +22,21 @@ class DuoAgent:
         self.chain = BscReader()
         self.nft = NftReader()
         self.explorer = ExplorerClient()
+        self.simulator = TxSimulator()
         self._register_read_tools()
         self.commands = CommandRouter(self.tools)
 
     def abi_summary(self, address: str) -> dict:
         abi = self.explorer.get_abi(address)
         return AbiAnalyzer(abi).summary()
+
+    def simulate_tx(
+        self, contract: str, function: str, sender: str, value_wei: int, *args
+    ) -> dict:
+        abi = self.explorer.get_abi(contract)
+        return self.simulator.simulate(
+            contract, abi, function, list(args), sender, value_wei
+        )
 
     def _register_read_tools(self) -> None:
         self.tools.register(
@@ -65,6 +75,13 @@ class DuoAgent:
             "Tải ABI và tóm tắt các hàm của hợp đồng đã xác minh (chỉ đọc)",
             permission="read",
         )
+        self.tools.register(
+            "simulate",
+            self.simulate_tx,
+            "Mô phỏng giao dịch, không ký, không gửi: "
+            "/simulate <hợp_đồng> <hàm> <ví_công_khai> <giá_trị_wei> [tham_số...]",
+            permission="read",
+        )
 
     def ask(self, text: str) -> str:
         cleaned = AgentSecurity.validate_input(text)
@@ -90,7 +107,7 @@ class DuoAgent:
         self.logger.info("Đang chạy lệnh")
         try:
             result = self.commands.run(text)
-        except (ValueError, PermissionError, RuntimeError) as exc:
+        except (ValueError, PermissionError, RuntimeError, TypeError) as exc:
             return f"Lỗi: {exc}"
         except Exception as exc:
             self.logger.error("Lệnh thất bại: %s", type(exc).__name__)
