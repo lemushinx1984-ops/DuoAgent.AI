@@ -1,6 +1,7 @@
 from core.chain import BscReader
 from core.llm import LocalAI
 from core.logger import get_logger
+from core.nft import NftReader
 from core.permissions import Permissions
 from core.security import AgentSecurity
 from core.storage import MemoryStorage
@@ -15,6 +16,7 @@ class DuoAgent:
         self.permissions = Permissions()
         self.tools = ToolRegistry(self.permissions)
         self.chain = BscReader()
+        self.nft = NftReader()
         self._register_read_tools()
 
     def _register_read_tools(self) -> None:
@@ -28,6 +30,24 @@ class DuoAgent:
             "is_contract",
             self.chain.is_contract,
             "Kiểm tra địa chỉ có phải hợp đồng thông minh không (chỉ đọc)",
+            permission="read",
+        )
+        self.tools.register(
+            "nft_info",
+            self.nft.get_info,
+            "Đọc tên, ký hiệu, tổng cung của hợp đồng NFT ERC-721 (chỉ đọc)",
+            permission="read",
+        )
+        self.tools.register(
+            "nft_balance",
+            self.nft.balance_of,
+            "Xem một ví đang giữ bao nhiêu NFT của hợp đồng (chỉ đọc)",
+            permission="read",
+        )
+        self.tools.register(
+            "nft_owner",
+            self.nft.owner_of,
+            "Xem ai đang sở hữu một token ID của hợp đồng NFT (chỉ đọc)",
             permission="read",
         )
 
