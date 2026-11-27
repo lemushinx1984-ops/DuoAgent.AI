@@ -1,5 +1,7 @@
+from core.abi import AbiAnalyzer
 from core.chain import BscReader
 from core.commands import CommandRouter
+from core.explorer import ExplorerClient
 from core.llm import LocalAI
 from core.logger import get_logger
 from core.nft import NftReader
@@ -18,8 +20,13 @@ class DuoAgent:
         self.tools = ToolRegistry(self.permissions)
         self.chain = BscReader()
         self.nft = NftReader()
+        self.explorer = ExplorerClient()
         self._register_read_tools()
         self.commands = CommandRouter(self.tools)
+
+    def abi_summary(self, address: str) -> dict:
+        abi = self.explorer.get_abi(address)
+        return AbiAnalyzer(abi).summary()
 
     def _register_read_tools(self) -> None:
         self.tools.register(
@@ -52,6 +59,12 @@ class DuoAgent:
             "Xem ai đang sở hữu một token ID của hợp đồng NFT (chỉ đọc)",
             permission="read",
         )
+        self.tools.register(
+            "abi_summary",
+            self.abi_summary,
+            "Tải ABI và tóm tắt các hàm của hợp đồng đã xác minh (chỉ đọc)",
+            permission="read",
+        )
 
     def ask(self, text: str) -> str:
         cleaned = AgentSecurity.validate_input(text)
@@ -77,11 +90,11 @@ class DuoAgent:
         self.logger.info("Đang chạy lệnh")
         try:
             result = self.commands.run(text)
-        except (ValueError, PermissionError) as exc:
+        except (ValueError, PermissionError, RuntimeError) as exc:
             return f"Lỗi: {exc}"
         except Exception as exc:
-            self.logger.error("Lệnh thất bại: %s", exc)
-            return f"Lệnh thất bại: {exc}"
+            self.logger.error("Lệnh thất bại: %s", type(exc).__name__)
+            return "Lệnh thất bại do lỗi không xác định."
         return self._format_result(result)
 
     @staticmethod
