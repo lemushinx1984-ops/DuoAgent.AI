@@ -47,4 +47,24 @@ class TestExplain(unittest.TestCase):
         self.assertIn("từ chối", text)
 
     def test_unknown_error(self):
-        te
+        text = TxSimulator._explain("loi la hoan toan")
+        self.assertIn("ly_do", text)
+
+
+class TestSimulateFailureFields(unittest.TestCase):
+    def test_failure_has_both_explanation_and_raw_reason(self):
+        sim = make_failing_simulator(RAW_FUNDS)
+        result = sim.simulate(CONTRACT, ABI, "mint", [1], SENDER, value_wei=10**15)
+        self.assertFalse(result["ok"])
+        self.assertIn("Thiếu BNB", result["giai_thich"])
+        self.assertIn("insufficient funds", result["ly_do"])
+
+    def test_revert_failure_explained(self):
+        sim = make_failing_simulator("execution reverted: khong hop le")
+        result = sim.simulate(CONTRACT, ABI, "mint", [1], SENDER, value_wei=10**15)
+        self.assertFalse(result["ok"])
+        self.assertIn("từ chối", result["giai_thich"])
+
+
+if __name__ == "__main__":
+    unittest.main()
