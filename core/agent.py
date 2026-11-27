@@ -1,3 +1,4 @@
+from core.chain import BscReader
 from core.llm import LocalAI
 from core.logger import get_logger
 from core.permissions import Permissions
@@ -13,6 +14,22 @@ class DuoAgent:
         self.memory = MemoryStorage()
         self.permissions = Permissions()
         self.tools = ToolRegistry(self.permissions)
+        self.chain = BscReader()
+        self._register_read_tools()
+
+    def _register_read_tools(self) -> None:
+        self.tools.register(
+            "bnb_balance",
+            self.chain.get_bnb_balance,
+            "Xem số dư BNB của một địa chỉ (chỉ đọc)",
+            permission="read",
+        )
+        self.tools.register(
+            "is_contract",
+            self.chain.is_contract,
+            "Kiểm tra địa chỉ có phải hợp đồng thông minh không (chỉ đọc)",
+            permission="read",
+        )
 
     def ask(self, text: str) -> str:
         cleaned = AgentSecurity.validate_input(text)
