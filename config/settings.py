@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     bsc_chain_id: int = 56
     rpc_timeout: int = 15
 
+    explorer_api_url: str = "https://api.etherscan.io/v2/api"
+    explorer_api_key: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
