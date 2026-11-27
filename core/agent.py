@@ -1,4 +1,5 @@
 from core.abi import AbiAnalyzer
+from core.baw import BawCommandBuilder
 from core.chain import BscReader
 from core.commands import CommandRouter
 from core.confirm import ConfirmationGate
@@ -58,6 +59,25 @@ class DuoAgent:
             "hop_dong": approved["contract"],
         }
 
+    def baw_prepare_tx(
+        self, contract: str, function: str, sender: str, value_wei: int, *args
+    ) -> dict:
+        abi = self.explorer.get_abi(contract)
+        plan = self.simulator.simulate(
+            contract, abi, function, list(args), sender, value_wei
+        )
+        if not plan.get("ok"):
+            plan["ghi_chu"] = "Mô phỏng thất bại, không dựng lệnh baw."
+            return plan
+
+        data = BawCommandBuilder.encode_calldata(abi, function, list(args))
+        cmd = BawCommandBuilder.preview_command(contract, sender, value_wei, data)
+        return {
+            "tom_tat": ConfirmationGate.summarize(contract, plan),
+            "lenh_preview": BawCommandBuilder.to_shell(cmd),
+            "luu_y": "Lệnh chỉ được in ra, chưa chạy. Chạy trên Termux rồi đọc kết quả.",
+        }
+
     def _register_tools(self) -> None:
         self.tools.register(
             "bnb_balance",
@@ -107,6 +127,13 @@ class DuoAgent:
             self.prepare_tx,
             "Mô phỏng rồi lập bản tóm tắt kèm mã xác nhận, chưa ký: "
             "/prepare <hợp_đồng> <hàm> <ví_công_khai> <giá_trị_wei> [tham_số...]",
+            permission="read",
+        )
+        self.tools.register(
+            "baw_prepare",
+            self.baw_prepare_tx,
+            "Mô phỏng rồi in lệnh baw preview để chạy trên Termux, không tự chạy: "
+            "/baw_prepare <hợp_đồng> <hàm> <ví_công_khai> <giá_trị_wei> [tham_số...]",
             permission="read",
         )
         self.tools.register(
