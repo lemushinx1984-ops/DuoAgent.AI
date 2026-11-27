@@ -1,8 +1,8 @@
 from core.llm import LocalAI
 from core.logger import get_logger
-from core.memory import AgentMemory
 from core.permissions import Permissions
 from core.security import AgentSecurity
+from core.storage import MemoryStorage
 from core.tools import ToolRegistry
 
 
@@ -10,7 +10,7 @@ class DuoAgent:
     def __init__(self):
         self.logger = get_logger()
         self.local_ai = LocalAI()
-        self.memory = AgentMemory()
+        self.memory = MemoryStorage()
         self.permissions = Permissions()
         self.tools = ToolRegistry(self.permissions)
 
