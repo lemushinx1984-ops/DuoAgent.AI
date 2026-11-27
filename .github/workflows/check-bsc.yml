@@ -1,0 +1,28 @@
+name: Check BSC (chạy tay)
+
+on:
+  workflow_dispatch:
+    inputs:
+      address:
+        description: "Địa chỉ cần xem (để trống = dùng địa chỉ mẫu WBNB)"
+        required: false
+        default: ""
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cài thư viện
+        run: pip install -r requirements.txt
+
+      - name: Đọc dữ liệu BSC
+        env:
+          PYTHONPATH: .
+          INPUT_ADDRESS: ${{ github.event.inputs.address }}
+        run: python scripts/check_bsc.py $INPUT_ADDRESS
