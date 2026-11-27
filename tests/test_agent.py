@@ -15,13 +15,24 @@ class TestDuoAgent(unittest.TestCase):
         self.assertIn("bnb_balance", names)
         self.assertIn("is_contract", names)
 
-    def test_tools_use_read_permission(self):
+    def test_only_confirm_needs_execute(self):
         for tool in self.agent.tools.list_tools():
-            self.assertEqual(tool["permission"], "read")
+            if tool["name"] == "confirm":
+                self.assertEqual(tool["permission"], "execute")
+            else:
+                self.assertEqual(
+                    tool["permission"],
+                    "read",
+                    f"Công cụ {tool['name']} không được vượt quyền read.",
+                )
 
     def test_dangerous_permissions_off(self):
         self.assertFalse(self.agent.permissions.is_allowed("execute"))
         self.assertFalse(self.agent.permissions.is_allowed("transfer"))
+
+    def test_confirm_blocked_by_default(self):
+        with self.assertRaises(PermissionError):
+            self.agent.tools.execute("confirm", "ABC123")
 
     def test_tool_rejects_bad_address(self):
         with self.assertRaises(ValueError):
