@@ -1,4 +1,5 @@
 from core.chain import BscReader
+from core.commands import CommandRouter
 from core.llm import LocalAI
 from core.logger import get_logger
 from core.nft import NftReader
@@ -18,6 +19,7 @@ class DuoAgent:
         self.chain = BscReader()
         self.nft = NftReader()
         self._register_read_tools()
+        self.commands = CommandRouter(self.tools)
 
     def _register_read_tools(self) -> None:
         self.tools.register(
@@ -54,6 +56,9 @@ class DuoAgent:
     def ask(self, text: str) -> str:
         cleaned = AgentSecurity.validate_input(text)
 
+        if CommandRouter.is_command(cleaned):
+            return self._run_command(cleaned)
+
         history = self.memory.get_recent(10)
         lines = [f"{item['role']}: {item['content']}" for item in history]
         lines.append(f"user: {cleaned}")
@@ -67,3 +72,30 @@ class DuoAgent:
         self.memory.add("assistant", answer)
 
         return answer
+
+    def _run_command(self, text: str) -> str:
+        self.logger.info("Đang chạy lệnh")
+        try:
+            result = self.commands.run(text)
+        except (ValueError, PermissionError) as exc:
+            return f"Lỗi: {exc}"
+        except Exception as exc:
+            self.logger.error("Lệnh thất bại: %s", exc)
+            return f"Lệnh thất bại: {exc}"
+        return self._format_result(result)
+
+    @staticmethod
+    def _format_result(result) -> str:
+        if isinstance(result, list):
+            lines = []
+            for item in result:
+                if isinstance(item, dict):
+                    name = item.get("name", "?")
+                    desc = item.get("description", "")
+                    lines.append(f"/{name}: {desc}")
+                else:
+                    lines.append(str(item))
+            return "\n".join(lines) if lines else "(trống)"
+        if isinstance(result, dict):
+            return "\n".join(f"{k}: {v}" for k, v in result.items())
+        return str(result)
