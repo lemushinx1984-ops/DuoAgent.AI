@@ -1,0 +1,31 @@
+name: Chạy lệnh agent (chạy tay)
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "Lệnh cho agent, bắt đầu bằng / (ví dụ: /help)"
+        required: true
+        default: "/help"
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cài thư viện
+        run: pip install -r requirements.txt
+
+      - name: Chạy lệnh
+        env:
+          PYTHONPATH: .
+          INPUT_COMMAND: ${{ github.event.inputs.command }}
+        run: python scripts/run_command.py "$INPUT_COMMAND"
