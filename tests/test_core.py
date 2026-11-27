@@ -48,4 +48,51 @@ class TestPermissions(unittest.TestCase):
 
 class TestTools(unittest.TestCase):
     def setUp(self):
-        self.permissions =
+        self.permissions = Permissions()
+        self.registry = ToolRegistry(self.permissions)
+        self.registry.register("cong", lambda a, b: a + b, "Cộng hai số")
+
+    def test_list_tools(self):
+        names = [t["name"] for t in self.registry.list_tools()]
+        self.assertIn("cong", names)
+
+    def test_execute_blocked_by_default(self):
+        with self.assertRaises(PermissionError):
+            self.registry.execute("cong", 1, 2)
+
+    def test_execute_after_grant(self):
+        self.permissions.grant("execute")
+        self.assertEqual(self.registry.execute("cong", 1, 2), 3)
+
+    def test_unknown_tool(self):
+        with self.assertRaises(ValueError):
+            self.registry.execute("khong_ton_tai")
+
+    def test_duplicate_register(self):
+        with self.assertRaises(ValueError):
+            self.registry.register("cong", lambda: None)
+
+
+class TestMemory(unittest.TestCase):
+    def test_add_and_get_recent(self):
+        m = AgentMemory()
+        m.add("user", "a")
+        m.add("assistant", "b")
+        self.assertEqual(len(m.get_recent(10)), 2)
+        self.assertEqual(m.get_recent(1)[0]["content"], "b")
+
+    def test_max_items(self):
+        m = AgentMemory(max_items=2)
+        for i in range(5):
+            m.add("user", str(i))
+        self.assertEqual(len(m.get_recent(10)), 2)
+
+    def test_clear(self):
+        m = AgentMemory()
+        m.add("user", "a")
+        m.clear()
+        self.assertEqual(m.get_recent(10), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
