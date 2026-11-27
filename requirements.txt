@@ -3,3 +3,4 @@ pydantic
 pydantic-settings
 httpx
 rich
+web3
