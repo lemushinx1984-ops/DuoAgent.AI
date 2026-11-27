@@ -54,7 +54,7 @@ class ConfirmationGate:
 
         self._purge()
         code = secrets.token_hex(3).upper()
-        while code in self._pending:
+        while code in self._pending or code.isdigit():
             code = secrets.token_hex(3).upper()
 
         self._pending[code] = {
