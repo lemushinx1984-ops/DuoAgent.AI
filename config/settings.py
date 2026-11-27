@@ -12,6 +12,10 @@ class Settings(BaseSettings):
 
     memory_db_path: str = "data/memory.db"
 
+    bsc_rpc_url: str = "https://bsc-dataseed.binance.org"
+    bsc_chain_id: int = 56
+    rpc_timeout: int = 15
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
