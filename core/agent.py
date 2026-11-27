@@ -1,6 +1,7 @@
 from core.abi import AbiAnalyzer
 from core.chain import BscReader
 from core.commands import CommandRouter
+from core.confirm import ConfirmationGate
 from core.explorer import ExplorerClient
 from core.llm import LocalAI
 from core.logger import get_logger
@@ -23,7 +24,8 @@ class DuoAgent:
         self.nft = NftReader()
         self.explorer = ExplorerClient()
         self.simulator = TxSimulator()
-        self._register_read_tools()
+        self.gate = ConfirmationGate()
+        self._register_tools()
         self.commands = CommandRouter(self.tools)
 
     def abi_summary(self, address: str) -> dict:
@@ -38,7 +40,25 @@ class DuoAgent:
             contract, abi, function, list(args), sender, value_wei
         )
 
-    def _register_read_tools(self) -> None:
+    def prepare_tx(
+        self, contract: str, function: str, sender: str, value_wei: int, *args
+    ) -> dict:
+        plan = self.simulate_tx(contract, function, sender, value_wei, *args)
+        if not plan.get("ok"):
+            plan["ghi_chu"] = "Mô phỏng thất bại, không lập bản xác nhận."
+            return plan
+        return self.gate.prepare(contract, plan)
+
+    def confirm_tx(self, code: str) -> dict:
+        approved = self.gate.confirm(code)
+        return {
+            "trang_thai": "Đã xác nhận mã. CHƯA ký và CHƯA gửi giao dịch.",
+            "ghi_chu": "Bước ký sẽ được nối qua Agentic Wallet ở giai đoạn sau.",
+            "ham": approved["plan"]["ham"],
+            "hop_dong": approved["contract"],
+        }
+
+    def _register_tools(self) -> None:
         self.tools.register(
             "bnb_balance",
             self.chain.get_bnb_balance,
@@ -81,6 +101,19 @@ class DuoAgent:
             "Mô phỏng giao dịch, không ký, không gửi: "
             "/simulate <hợp_đồng> <hàm> <ví_công_khai> <giá_trị_wei> [tham_số...]",
             permission="read",
+        )
+        self.tools.register(
+            "prepare",
+            self.prepare_tx,
+            "Mô phỏng rồi lập bản tóm tắt kèm mã xác nhận, chưa ký: "
+            "/prepare <hợp_đồng> <hàm> <ví_công_khai> <giá_trị_wei> [tham_số...]",
+            permission="read",
+        )
+        self.tools.register(
+            "confirm",
+            self.confirm_tx,
+            "Nhập mã xác nhận (cần quyền execute, hiện đang tắt): /confirm <mã>",
+            permission="execute",
         )
 
     def ask(self, text: str) -> str:
