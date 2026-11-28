@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 
 from web3 import Web3
 from web3.exceptions import TransactionNotFound
@@ -25,19 +26,47 @@ class TxReader:
         return tx_hash.lower()
 
     @staticmethod
-    def _nft_transfers(receipt) -> list[str]:
-        found = []
+    def _nft_events(receipt) -> list[dict]:
+        events = []
         for log in receipt["logs"]:
             topics = log["topics"]
             if len(topics) == 4 and bytes(topics[0]) == TRANSFER_TOPIC:
-                token_id = int.from_bytes(bytes(topics[3]), "big")
-                receiver = Web3.to_checksum_address(bytes(topics[2])[-20:])
-                found.append(
-                    f"token {token_id} -> {receiver} (hợp đồng {log['address']})"
+                events.append(
+                    {
+                        "contract": log["address"],
+                        "token_id": int.from_bytes(bytes(topics[3]), "big"),
+                        "to": Web3.to_checksum_address(bytes(topics[2])[-20:]),
+                    }
                 )
-        return found
+        return events
+
+    @staticmethod
+    def _nft_transfers(receipt) -> list[str]:
+        return [
+            f"token {e['token_id']} -> {e['to']} (hợp đồng {e['contract']})"
+            for e in TxReader._nft_events(receipt)
+        ]
+
+    @staticmethod
+    def _fee_bnb(receipt) -> str | None:
+        gas = receipt.get("gasUsed")
+        price = receipt.get("effectiveGasPrice")
+        if (
+            not isinstance(gas, int)
+            or not isinstance(price, int)
+            or isinstance(gas, bool)
+            or isinstance(price, bool)
+        ):
+            return None
+        return format(Decimal(gas * price) / Decimal(10**18), "f")
 
     def status(self, tx_hash: str) -> dict:
+        return self._lookup(tx_hash, False)
+
+    def details(self, tx_hash: str) -> dict:
+        return self._lookup(tx_hash, True)
+
+    def _lookup(self, tx_hash: str, with_events: bool) -> dict:
         h = self.validate_hash(tx_hash)
         result = {"tx_hash": h}
 
@@ -73,9 +102,15 @@ class TxReader:
         result["den"] = receipt["to"]
         result["gas_da_dung"] = receipt["gasUsed"]
 
+        fee = self._fee_bnb(receipt)
+        if fee is not None:
+            result["phi_gas_bnb"] = fee
+
         if success:
-            nfts = self._nft_transfers(receipt)
-            if nfts:
-                result["nft_chuyen"] = "; ".join(nfts)
+            events = self._nft_events(receipt)
+            if events:
+                result["nft_chuyen"] = "; ".join(self._nft_transfers(receipt))
+                if with_events:
+                    result["nft_list"] = events
 
         return result
