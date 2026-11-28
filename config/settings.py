@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     explorer_api_url: str = "https://api.etherscan.io/v2/api"
     explorer_api_key: str = ""
 
+    wallet_address: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
