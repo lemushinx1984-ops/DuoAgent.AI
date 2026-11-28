@@ -35,6 +35,17 @@ class TxSimulator:
         return f"{fn.get('name', '?')}({types})"
 
     @staticmethod
+    def _revert_reason(raw: str) -> str | None:
+        match = re.search(
+            r"execution reverted:\s*(.+?)(?::\s*0x[0-9a-fA-F]{8,}|\s*['\")]|$)",
+            raw,
+        )
+        if match:
+            reason = match.group(1).strip()
+            return reason or None
+        return None
+
+    @staticmethod
     def _explain(raw: str) -> str:
         lowered = raw.lower()
         match = re.search(r"have (\d+) want (\d+)", raw)
@@ -48,6 +59,9 @@ class TxSimulator:
         if "insufficient funds" in lowered:
             return "Thiếu BNB để trả giá trị gửi kèm và phí gas."
         if "execution reverted" in lowered:
+            reason = TxSimulator._revert_reason(raw)
+            if reason:
+                return f"Hợp đồng từ chối giao dịch: {reason}."
             return "Hợp đồng từ chối giao dịch (điều kiện chưa thỏa)."
         return "Mô phỏng thất bại, xem chi tiết ở mục ly_do."
 
