@@ -3,8 +3,8 @@ import time
 from config.settings import settings
 from core.baw import BawCommandBuilder
 from core.chain import BscReader
-from core.confirm import ConfirmationGate
 from core.preview import PreviewChecker
+from core.report import ReportBuilder
 from core.txinfo import TX_HASH_PATTERN
 
 FINAL_MARKERS = ("THÀNH CÔNG", "THẤT BẠI")
@@ -34,6 +34,7 @@ class MintFlow:
         wallet: str | None = None,
         attempts: int = 6,
         wait: int = 5,
+        nft=None,
     ):
         self._explorer = explorer
         self._simulator = simulator
@@ -45,6 +46,7 @@ class MintFlow:
         self._wallet = wallet
         self._attempts = attempts
         self._wait = wait
+        self._nft = nft
 
     @staticmethod
     def _stop(reason: str, **extra) -> dict:
@@ -52,11 +54,15 @@ class MintFlow:
         result.update(extra)
         return result
 
+    def _lookup(self, tx_hash: str) -> dict:
+        reader = getattr(self._tx, "details", None) or self._tx.status
+        return reader(tx_hash)
+
     def _watch(self, tx_hash: str) -> dict:
         status = {}
         for i in range(self._attempts):
             try:
-                status = self._tx.status(tx_hash)
+                status = self._lookup(tx_hash)
             except RuntimeError:
                 return {"trang_thai": "Chưa kiểm tra được, hãy dùng /tx_status."}
             if any(m in status.get("trang_thai", "") for m in FINAL_MARKERS):
@@ -64,6 +70,41 @@ class MintFlow:
             if i < self._attempts - 1:
                 self._sleep(self._wait)
         return status
+
+    def _project(self, contract: str):
+        if self._nft is None:
+            return None, None
+        try:
+            info = self._nft.get_info(contract)
+        except Exception:
+            return None, None
+        return info.get("name"), info.get("symbol")
+
+    @staticmethod
+    def _predicted_id(preview, wallet: str):
+        body = preview.get("data") if isinstance(preview, dict) else None
+        sim = body.get("simulationResult") if isinstance(body, dict) else None
+        changes = sim.get("balanceChanges") if isinstance(sim, dict) else None
+        for change in changes or []:
+            if not isinstance(change, dict):
+                continue
+            owner = change.get("owner")
+            token_id = change.get("tokenId")
+            amount = change.get("change")
+            if (
+                isinstance(owner, str)
+                and owner.lower() == wallet.lower()
+                and isinstance(amount, (int, float))
+                and not isinstance(amount, bool)
+                and amount > 0
+                and isinstance(token_id, str)
+                and token_id.startswith("0x")
+            ):
+                try:
+                    return int(token_id, 16)
+                except ValueError:
+                    return None
+        return None
 
     def run(self, contract: str, function: str, value_wei: int, *args) -> dict:
         wallet_raw = self._wallet or settings.wallet_address
@@ -98,10 +139,17 @@ class MintFlow:
         if not isinstance(request_id, str):
             return self._stop("Preview không có requestId.")
 
-        summary = (
-            ConfirmationGate.summarize(contract_addr, plan)
-            + f"\nNhận dự kiến: {verdict['nhan_duoc']}"
-            + "\nKiểm tra preview: AN TOÀN"
+        name, symbol = self._project(contract_addr)
+        summary = ReportBuilder.preview(
+            contract_addr,
+            wallet,
+            value_wei,
+            plan,
+            preview,
+            verdict,
+            name=name,
+            symbol=symbol,
+            now_ms=int(time.time() * 1000),
         )
 
         if not self._permissions.is_allowed("execute"):
@@ -110,6 +158,7 @@ class MintFlow:
                 "ly_do": "Quyền execute đang tắt (chế độ thử), chưa gửi gì.",
                 "kiem_tra": "AN TOÀN",
                 "nhan_duoc": verdict["nhan_duoc"],
+                "bao_cao": summary,
             }
 
         if not self._confirm(summary):
@@ -129,12 +178,23 @@ class MintFlow:
                 "ghi_chu": "Không đọc được txHash, hãy kiểm tra trên BscScan.",
             }
 
-        status = self._watch(tx_hash)
+        status = dict(self._watch(tx_hash))
+        status.setdefault("tx_hash", tx_hash)
+        report = ReportBuilder.result(
+            status,
+            contract_addr,
+            wallet,
+            value_wei,
+            predicted_id=self._predicted_id(preview, wallet),
+            name=name,
+        )
+
         result = {
             "ket_qua": "ĐÃ GỬI",
             "tx_hash": tx_hash,
             "trang_thai": status.get("trang_thai", "không rõ"),
             "nft_chuyen": status.get("nft_chuyen", "chưa thấy"),
             "so_xac_nhan": status.get("so_xac_nhan", "chưa có"),
+            "bao_cao": report,
         }
         return result
