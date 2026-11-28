@@ -12,6 +12,7 @@ from core.security import AgentSecurity
 from core.simulator import TxSimulator
 from core.storage import MemoryStorage
 from core.tools import ToolRegistry
+from core.txinfo import TxReader
 
 
 class DuoAgent:
@@ -25,6 +26,7 @@ class DuoAgent:
         self.nft = NftReader()
         self.explorer = ExplorerClient()
         self.simulator = TxSimulator()
+        self.txreader = TxReader()
         self.gate = ConfirmationGate()
         self._register_tools()
         self.commands = CommandRouter(self.tools)
@@ -113,6 +115,13 @@ class DuoAgent:
             "abi_summary",
             self.abi_summary,
             "Tải ABI và tóm tắt các hàm của hợp đồng đã xác minh (chỉ đọc)",
+            permission="read",
+        )
+        self.tools.register(
+            "tx_status",
+            self.txreader.status,
+            "Xem trạng thái một giao dịch từ txHash: chờ, thành công hay thất bại "
+            "(chỉ đọc): /tx_status <txHash>",
             permission="read",
         )
         self.tools.register(
