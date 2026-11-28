@@ -5,12 +5,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.agent import DuoAgent  # noqa: E402
 from core.automint import AutoMint  # noqa: E402
+from core.mint import MintFlow  # noqa: E402
 
 USAGE = (
     "Cách dùng: python scripts/mint.py <hợp_đồng> [tên_hàm] [--send]\n"
     "  Mặc định chỉ chạy thử, không gửi gì.\n"
     "  --send: gửi thật, vẫn phải gõ YES ở bước cuối."
 )
+REDUNDANT = ("tx_hash", "trang_thai", "nft_chuyen", "so_xac_nhan")
 
 
 def parse_args(argv):
@@ -44,15 +46,29 @@ def main() -> int:
         else:
             print("CHẾ ĐỘ THỬ: không gửi gì.")
 
-        auto = AutoMint(agent.explorer, agent.simulator, agent.mint_flow)
+        flow = MintFlow(
+            explorer=agent.explorer,
+            simulator=agent.simulator,
+            runner=agent.runner,
+            tx_reader=agent.txreader,
+            permissions=agent.permissions,
+            nft=agent.nft,
+        )
+        auto = AutoMint(agent.explorer, agent.simulator, flow)
         try:
             result = auto.run(contract, function)
         except (ValueError, PermissionError, RuntimeError) as exc:
             print(f"Lỗi: {exc}")
             return 1
 
+        report = result.get("bao_cao")
         for key, value in result.items():
+            if key == "bao_cao" or (report and key in REDUNDANT):
+                continue
             print(f"{key}: {value}")
+        if report:
+            print()
+            print(report)
         return 0 if result.get("ket_qua") in ("ĐÃ GỬI", "CHƯA GỬI") else 2
     finally:
         agent.memory.close()
