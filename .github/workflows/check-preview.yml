@@ -1,0 +1,48 @@
+name: Kiểm tra preview (chạy tay)
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview_json:
+        description: "Dán JSON preview của baw (nên thay requestId bằng XXX)"
+        required: true
+      owner:
+        description: "Địa chỉ ví công khai sẽ nhận (0x...)"
+        required: true
+      contract:
+        description: "Địa chỉ hợp đồng dự định mint (0x...)"
+        required: true
+      selector:
+        description: "Mã hàm dự định, ví dụ 0x8ab53447 (có thể để trống)"
+        required: false
+        default: ""
+      expect_receive:
+        description: "Có kỳ vọng nhận NFT/token không? (true hoặc false)"
+        required: false
+        default: "true"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cài thư viện
+        run: pip install -r requirements.txt
+
+      - name: Kiểm tra preview
+        env:
+          PYTHONPATH: .
+          PREVIEW_JSON: ${{ github.event.inputs.preview_json }}
+          PREVIEW_OWNER: ${{ github.event.inputs.owner }}
+          PREVIEW_CONTRACT: ${{ github.event.inputs.contract }}
+          PREVIEW_SELECTOR: ${{ github.event.inputs.selector }}
+          PREVIEW_EXPECT_RECEIVE: ${{ github.event.inputs.expect_receive }}
+        run: python scripts/check_preview.py
