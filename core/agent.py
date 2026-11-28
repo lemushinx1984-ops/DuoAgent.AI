@@ -6,8 +6,10 @@ from core.confirm import ConfirmationGate
 from core.explorer import ExplorerClient
 from core.llm import LocalAI
 from core.logger import get_logger
+from core.mint import MintFlow
 from core.nft import NftReader
 from core.permissions import Permissions
+from core.runner import BawRunner
 from core.security import AgentSecurity
 from core.simulator import TxSimulator
 from core.storage import MemoryStorage
@@ -28,6 +30,14 @@ class DuoAgent:
         self.simulator = TxSimulator()
         self.txreader = TxReader()
         self.gate = ConfirmationGate()
+        self.runner = BawRunner()
+        self.mint_flow = MintFlow(
+            explorer=self.explorer,
+            simulator=self.simulator,
+            runner=self.runner,
+            tx_reader=self.txreader,
+            permissions=self.permissions,
+        )
         self._register_tools()
         self.commands = CommandRouter(self.tools)
 
@@ -79,6 +89,11 @@ class DuoAgent:
             "lenh_preview": BawCommandBuilder.to_shell(cmd),
             "luu_y": "Lệnh chỉ được in ra, chưa chạy. Chạy trên Termux rồi đọc kết quả.",
         }
+
+    def mint_tx(
+        self, contract: str, function: str, value_wei: int, *args
+    ) -> dict:
+        return self.mint_flow.run(contract, function, value_wei, *args)
 
     def _register_tools(self) -> None:
         self.tools.register(
@@ -143,6 +158,14 @@ class DuoAgent:
             self.baw_prepare_tx,
             "Mô phỏng rồi in lệnh baw preview để chạy trên Termux, không tự chạy: "
             "/baw_prepare <hợp_đồng> <hàm> <ví_công_khai> <giá_trị_wei> [tham_số...]",
+            permission="read",
+        )
+        self.tools.register(
+            "mint",
+            self.mint_tx,
+            "Mint an toàn: mô phỏng, baw preview, kiểm tra, rồi hỏi YES. "
+            "Quyền execute tắt thì dừng ở bước CHƯA GỬI: "
+            "/mint <hợp_đồng> <hàm> <giá_trị_wei> [tham_số...]",
             permission="read",
         )
         self.tools.register(
