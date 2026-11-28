@@ -14,9 +14,28 @@ def show_status(agent: DuoAgent) -> None:
     console.print(f"Local AI: {settings.local_ai_model} ({settings.local_ai_url})")
     console.print(f"Số công cụ đã đăng ký: {len(agent.tools.list_tools())}")
     console.print(
-        "Quyền chuyển tiền: "
+        "Quyền gửi giao dịch (execute): "
+        + ("BẬT" if agent.permissions.is_allowed("execute") else "TẮT (chế độ thử)")
+    )
+    console.print(
+        "Quyền chuyển tiền (transfer): "
         + ("BẬT" if agent.permissions.is_allowed("transfer") else "TẮT")
     )
+
+
+def enable_live(agent: DuoAgent, ask=input) -> bool:
+    console.print(
+        "[bold red]CHẾ ĐỘ GỬI THẬT: agent có thể gửi giao dịch "
+        "sau khi bạn gõ YES.[/bold red]"
+    )
+    try:
+        answer = ask("Gõ LIVE (viết hoa) để bật, gõ gì khác để giữ chế độ thử: ")
+    except (EOFError, KeyboardInterrupt):
+        return False
+    if answer.strip() == "LIVE":
+        agent.permissions.grant("execute")
+        return True
+    return False
 
 
 def chat(agent: DuoAgent) -> None:
@@ -42,11 +61,16 @@ def chat(agent: DuoAgent) -> None:
             console.print(f"Lỗi: {exc}", markup=False)
 
 
-def main() -> None:
+def main(argv=None) -> None:
+    args = sys.argv[1:] if argv is None else argv
     agent = DuoAgent()
+
+    if "--live" in args:
+        enable_live(agent)
+
     show_status(agent)
 
-    if "--status" in sys.argv:
+    if "--status" in args:
         console.print("[yellow]Chỉ hiển thị trạng thái.[/yellow]")
         return
 
