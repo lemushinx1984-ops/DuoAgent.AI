@@ -1,4 +1,5 @@
 from core.abi import AbiAnalyzer
+from core.abifn import AbiInspector
 from core.baw import BawCommandBuilder
 from core.chain import BscReader
 from core.commands import CommandRouter
@@ -44,6 +45,15 @@ class DuoAgent:
     def abi_summary(self, address: str) -> dict:
         abi = self.explorer.get_abi(address)
         return AbiAnalyzer(abi).summary()
+
+    def abi_fn(self, contract: str, what: str = "write") -> dict:
+        abi = self.explorer.get_abi(contract)
+        return AbiInspector.describe(abi, what)
+
+    def call_view(self, contract: str, function: str, *args) -> dict:
+        from core.viewcall import ViewCaller
+
+        return ViewCaller(self.explorer).call(contract, function, *args)
 
     def simulate_tx(
         self, contract: str, function: str, sender: str, value_wei: int, *args
@@ -130,6 +140,20 @@ class DuoAgent:
             "abi_summary",
             self.abi_summary,
             "Tải ABI và tóm tắt các hàm của hợp đồng đã xác minh (chỉ đọc)",
+            permission="read",
+        )
+        self.tools.register(
+            "abi_fn",
+            self.abi_fn,
+            "Xem đầy đủ tham số hàm kể cả tuple (chỉ đọc): "
+            "/abi_fn <hợp_đồng> [write|read|tên_hàm]",
+            permission="read",
+        )
+        self.tools.register(
+            "call",
+            self.call_view,
+            "Đọc dữ liệu hợp đồng bằng hàm view (chỉ đọc): "
+            "/call <hợp_đồng> <hàm> [tham_số...]",
             permission="read",
         )
         self.tools.register(
