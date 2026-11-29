@@ -4,3 +4,4 @@ pydantic-settings
 httpx
 rich
 web3
+pycryptodome
