@@ -139,7 +139,7 @@ class TestSolverValidation(unittest.TestCase):
         for bad in (-1, 2**255, "0", True):
             self.assert_rejected(start=bad)
 
-        def test_validation_happens_before_any_hashing(self):
+    def test_validation_happens_before_any_hashing(self):
         with patch("core.pow.keccak") as hasher:
             self.assert_rejected(bits=0)
         hasher.new.assert_not_called()
