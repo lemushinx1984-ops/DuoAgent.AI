@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.agent import DuoAgent  # noqa: E402
 from core.automint import AutoMint  # noqa: E402
 from core.mint import MintFlow  # noqa: E402
+from core.powmint import PowMint, make_reader  # noqa: E402
 
 USAGE = (
     "Cách dùng: python scripts/mint.py <hợp_đồng> [tên_hàm] [--send]\n"
@@ -28,6 +29,10 @@ def parse_args(argv):
     if not rest or len(rest) > 2:
         raise ValueError("Cần 1 hợp đồng và tối đa 1 tên hàm.")
     return rest[0], (rest[1] if len(rest) > 1 else None), send
+
+
+def show_progress(tried: int) -> None:
+    print(f"  đã thử {tried:,} nonce...", flush=True)
 
 
 def main() -> int:
@@ -54,9 +59,21 @@ def main() -> int:
             permissions=agent.permissions,
             nft=agent.nft,
         )
-        auto = AutoMint(agent.explorer, agent.simulator, flow)
+
         try:
-            result = auto.run(contract, function)
+            abi = agent.explorer.get_abi(contract)
+            if function is None and PowMint.detect(abi):
+                print("Phát hiện mint dạng PoW, đang đọc trạng thái và đào nonce...")
+                miner = PowMint(
+                    agent.explorer,
+                    make_reader(agent.explorer),
+                    flow,
+                    progress=show_progress,
+                )
+                result = miner.run(contract, abi=abi)
+            else:
+                auto = AutoMint(agent.explorer, agent.simulator, flow)
+                result = auto.run(contract, function)
         except (ValueError, PermissionError, RuntimeError) as exc:
             print(f"Lỗi: {exc}")
             return 1
